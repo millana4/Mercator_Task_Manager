@@ -10,6 +10,8 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * Разбор ответа модели на шаге 1: признаки карточки.
@@ -22,19 +24,26 @@ import java.util.Set;
 public final class ProdSpecsCardParser {
 
     public static final String EXTRA = "extra";
+    /** Плотность утеплителя, г/м²: число из текста карточки. */
+    public static final String INSULATION_WEIGHT = "insulation_weight";
     public static final List<String> SCALAR_FIELDS = List.of(
             "garment_type", "silhouette", "length", "sleeve", "neckline",
-            "pockets", "fabric", "print", "style");
+            "pockets", "fabric", INSULATION_WEIGHT, "print", "style");
     public static final List<String> LIST_FIELDS = List.of("closure", "hardware", "decor", "colors");
 
     /** Признаков в extra не больше. */
     static final int MAX_EXTRA = 15;
-    /** Значение признака extra, у которого модель его не указала. */
-    static final String DEFAULT_EXTRA_VALUE = "есть";
+    /** Значение признака extra, у которого модель его не указала. */    static final String DEFAULT_EXTRA_VALUE = "есть";
+    /** Пределы плотности утеплителя, г/м²: число вне них признаком не считается. */
+    static final int MIN_INSULATION_WEIGHT = 20;
+    static final int MAX_INSULATION_WEIGHT = 1000;
 
     private static final JsonMapper MAPPER = JsonMapper.builder().build();
     private static final Set<String> EMPTY_WORDS =
             Set.of("null", "none", "n/a", "нет данных", "не определено", "не указано", "-", "—");
+    private static final Pattern WEIGHT_UNIT = Pattern.compile("г\\s*/\\s*м\\s*[²2]|м\\s*[²2]",
+            Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
+    private static final Pattern NUMBER = Pattern.compile("\\d+(?:[.,]\\d+)?");
 
     private ProdSpecsCardParser() {
     }
@@ -61,7 +70,8 @@ public final class ProdSpecsCardParser {
         Map<String, Object> out = new LinkedHashMap<>();
         boolean hasData = false;
         for (String field : SCALAR_FIELDS) {
-            String value = scalar(json.get(field));
+            String value = INSULATION_WEIGHT.equals(field)
+                    ? insulationWeight(json.get(field)) : scalar(json.get(field));
             out.put(field, value);
             hasData |= value != null;
         }
@@ -108,6 +118,25 @@ public final class ProdSpecsCardParser {
             return parts.isEmpty() ? null : String.join(", ", new LinkedHashSet<>(parts));
         }
         return value instanceof Map ? null : normalize(value);
+    }
+
+    /**
+     * Плотность утеплителя одним целым числом г/м². Единицы измерения отбрасываются; в диапазоне
+     * берётся первое число; числа вне пределов и нечисловые значения дают null.
+     */
+    private static String insulationWeight(Object value) {
+        if (value == null || value instanceof List || value instanceof Map) {
+            return null;
+        }
+        String text = WEIGHT_UNIT.matcher(String.valueOf(value)).replaceAll(" ");
+        Matcher matcher = NUMBER.matcher(text);
+        while (matcher.find()) {
+            long grams = Math.round(Double.parseDouble(matcher.group().replace(',', '.')));
+            if (grams >= MIN_INSULATION_WEIGHT && grams <= MAX_INSULATION_WEIGHT) {
+                return String.valueOf(grams);
+            }
+        }
+        return null;
     }
 
     /** Список признаков без повторов; строка делится по запятым. */

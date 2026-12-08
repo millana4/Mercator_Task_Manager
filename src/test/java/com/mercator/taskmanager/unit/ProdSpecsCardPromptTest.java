@@ -126,10 +126,11 @@ class ProdSpecsCardPromptTest {
     void systemPromptRules() {
         String prompt = ProdSpecsCardPrompt.SYSTEM_PROMPT;
 
-        assertThat(ProdSpecsCardPrompt.VERSION).isEqualTo("v2");
+        assertThat(ProdSpecsCardPrompt.VERSION).isEqualTo("v3");
         assertThat(prompt).contains("только товар из названия")
                 .contains("однотонный")
                 .contains("в одном поле")
+                .contains("insulation_weight")
                 .contains("\"extra\": []");
     }
 }
