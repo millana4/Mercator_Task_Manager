@@ -6,6 +6,7 @@ import com.mercator.taskmanager.repository.StratumRepository;
 import com.mercator.taskmanager.service.CardWriteService;
 import com.mercator.taskmanager.service.FillBatchRegistry;
 import com.mercator.taskmanager.service.NicheSelectionService;
+import com.mercator.taskmanager.service.QueryGroupSelectionService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
@@ -35,6 +36,7 @@ public class SelectResultConsumer {
     private final FillBatchRegistry batchRegistry;
     private final CardRepository cardRepository;
     private final NicheSelectionService nicheSelectionService;
+    private final QueryGroupSelectionService groupSelectionService;
 
     private final JsonMapper mapper = JsonMapper.builder()
             .propertyNamingStrategy(PropertyNamingStrategies.SNAKE_CASE)
@@ -44,12 +46,14 @@ public class SelectResultConsumer {
                                 CardWriteService cardWriteService,
                                 FillBatchRegistry batchRegistry,
                                 CardRepository cardRepository,
-                                NicheSelectionService nicheSelectionService) {
+                                NicheSelectionService nicheSelectionService,
+                                QueryGroupSelectionService groupSelectionService) {
         this.stratumRepository = stratumRepository;
         this.cardWriteService = cardWriteService;
         this.batchRegistry = batchRegistry;
         this.cardRepository = cardRepository;
         this.nicheSelectionService = nicheSelectionService;
+        this.groupSelectionService = groupSelectionService;
     }
 
     /** Обработать одно сообщение результата подбора (JSON). */
@@ -65,6 +69,12 @@ public class SelectResultConsumer {
         // Результат подбора ниши — отдельная ветка.
         if (nicheSelectionService.isSelectTask(result.getTaskId())) {
             nicheSelectionService.handleResult(result);
+            return;
+        }
+
+        // Результат подбора группы по запросу
+        if (groupSelectionService.isSelectTask(result.getTaskId())) {
+            groupSelectionService.handleResult(result);
             return;
         }
 

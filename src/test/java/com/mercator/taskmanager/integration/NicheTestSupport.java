@@ -65,7 +65,9 @@ import static org.mockito.Mockito.when;
 @Tag("integration")
 @ActiveProfiles("test")
 @SpringBootTest(properties = {
-        "taskmanager.niche.scheduler-interval-ms=3600000",
+        "taskmanager.group.scheduler-interval-ms=3600000",
+        "taskmanager.group.measure-interval-ms=3600000",
+        "taskmanager.group.scheduler-interval-ms=3600000",
         "taskmanager.niche.select-batch-size=3",
         "taskmanager.niche.candidate-multiplier=2"
 })

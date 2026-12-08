@@ -8,6 +8,7 @@ import com.mercator.taskmanager.service.CardWriteService;
 import com.mercator.taskmanager.service.NicheReferenceService;
 import com.mercator.taskmanager.service.NicheVerificationService;
 import com.mercator.taskmanager.service.PriceBoostService;
+import com.mercator.taskmanager.service.QueryGroupMeasureService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
@@ -48,6 +49,7 @@ public class ParseResultConsumer {
     private final NicheReferenceService nicheReferenceService;
     private final NicheVerificationService nicheVerificationService;
     private final PriceBoostService priceBoostService;
+    private final QueryGroupMeasureService groupMeasureService;
     private final JsonMapper mapper = JsonMapper.builder()
             .propertyNamingStrategy(PropertyNamingStrategies.SNAKE_CASE)
             .build();
@@ -58,7 +60,8 @@ public class ParseResultConsumer {
                                CardWriteService cardWriteService,
                                NicheReferenceService nicheReferenceService,
                                NicheVerificationService nicheVerificationService,
-                               PriceBoostService priceBoostService) {
+                               PriceBoostService priceBoostService,
+                               QueryGroupMeasureService groupMeasureService) {
         this.measurementRepository = measurementRepository;
         this.lifecycle = lifecycle;
         this.cardRepository = cardRepository;
@@ -66,6 +69,7 @@ public class ParseResultConsumer {
         this.nicheReferenceService = nicheReferenceService;
         this.nicheVerificationService = nicheVerificationService;
         this.priceBoostService = priceBoostService;
+        this.groupMeasureService = groupMeasureService;
     }
 
     /** Обработать одно сообщение результата обхода (JSON). */
@@ -88,6 +92,13 @@ public class ParseResultConsumer {
         // Результат проверочного парсинга кандидата ниши (автодобор).
         if (nicheVerificationService.isVerifyTask(result.getTaskId())) {
             nicheVerificationService.handleResult(result);
+            return;
+        }
+
+        // Результат недельного замера карточки группы: свои правила, жизненный цикл карточки
+        // и обычный замер не затрагиваются.
+        if (groupMeasureService.isMeasureTask(result.getTaskId())) {
+            groupMeasureService.handleResult(result);
             return;
         }
 

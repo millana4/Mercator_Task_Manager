@@ -31,7 +31,7 @@ public class NicheApiKeyFilter extends OncePerRequestFilter {
     private static final Logger log = LoggerFactory.getLogger(NicheApiKeyFilter.class);
 
     private static final List<String> PATH_PREFIXES =
-            List.of("/api/v1/niches", "/api/v1/admin", "/api/v1/prod_specs");
+            List.of("/api/v1/niches", "/api/v1/admin", "/api/v1/prod_specs", "/api/v1/query_groups");
     private static final String BEARER = "Bearer ";
 
     private final byte[] expectedKey;

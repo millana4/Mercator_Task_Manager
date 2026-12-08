@@ -75,6 +75,23 @@ public class SelectTaskProducer {
         }
     }
 
+    /** Убрать из очереди задачу по task_id (снятая как потерянная). Возвращает, убрана ли. */
+    public boolean removeByTaskId(String key, UUID taskId) {
+        String needle = "\"task_id\":\"" + taskId + "\"";
+        List<String> queued = redis.opsForList().range(key, 0, -1);
+        if (queued == null) {
+            return false;
+        }
+        boolean removed = false;
+        for (String item : queued) {
+            if (item.contains(needle)) {
+                Long n = redis.opsForList().remove(key, 0, item);
+                removed |= n != null && n > 0;
+            }
+        }
+        return removed;
+    }
+
     /**
      * Убрать из очереди задачи страт старше ttl (и задачи без created_at).
      * Возвращает id страт убранных задач - ядро освободит их для повторной отправки.

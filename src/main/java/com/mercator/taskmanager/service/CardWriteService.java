@@ -9,6 +9,7 @@ import com.mercator.taskmanager.entity.CardEntity;
 import com.mercator.taskmanager.entity.NicheEntity;
 import com.mercator.taskmanager.entity.StratumEntity;
 import com.mercator.taskmanager.repository.CardRepository;
+import com.mercator.taskmanager.entity.QueryGroupEntity;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -104,6 +105,26 @@ public class CardWriteService {
      */
     public CardEntity saveNicheCandidate(NicheEntity niche, String geo, OzonCard card, String parserId) {
         return saveNicheOwned(niche, geo, card, parserId, "candidate");
+    }
+
+    /**
+     * Карточка для группы по запросу. Известный товар не меняется (он может быть в нише
+     * или страте): ему пишется только свежий замер. Новый товар - карточка active без ниши
+     * и страты: обход её не мерит (обход берёт только карточки страт и ниш), замеряет её
+     * планировщик групп. Членство в группе записывает вызывающий код.
+     */
+    public CardEntity saveGroupCard(QueryGroupEntity group, String geo, OzonCard card, String parserId) {
+        Short marketplaceId = group.getMarketplace().getId();
+        OffsetDateTime measuredAt = OffsetDateTime.now();
+
+        Optional<CardEntity> known = cardRepository.findBySkuAndMarketplace(card.getSku(), marketplaceId);
+        if (known.isPresent()) {
+            writeMeasurementAndSnapshot(known.get().getId(), geo, card, parserId, measuredAt);
+            return known.get();
+        }
+        CardEntity saved = cardRepository.save(newCardEntity(card, marketplaceId, measuredAt));
+        writeMeasurementAndSnapshot(saved.getId(), geo, card, parserId, measuredAt);
+        return saved;
     }
 
     private CardEntity saveNicheOwned(NicheEntity niche, String geo, OzonCard card,

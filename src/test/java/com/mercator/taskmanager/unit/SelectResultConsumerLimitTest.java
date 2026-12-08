@@ -9,6 +9,7 @@ import com.mercator.taskmanager.repository.StratumRepository;
 import com.mercator.taskmanager.service.CardWriteService;
 import com.mercator.taskmanager.service.FillBatchRegistry;
 import com.mercator.taskmanager.service.NicheSelectionService;
+import com.mercator.taskmanager.service.QueryGroupSelectionService;
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.PropertyNamingStrategies;
 import tools.jackson.databind.json.JsonMapper;
@@ -41,7 +42,8 @@ class SelectResultConsumerLimitTest {
     private final CardRepository cardRepository = mock(CardRepository.class);
     private final NicheSelectionService nicheSelection = mock(NicheSelectionService.class);
     private final SelectResultConsumer consumer = new SelectResultConsumer(
-            stratumRepo, cardWriteService, batchRegistry, cardRepository, nicheSelection);
+            stratumRepo, cardWriteService, batchRegistry, cardRepository, nicheSelection,
+            mock(QueryGroupSelectionService.class));
 
     private StratumEntity stratum(UUID id, String query, int count) {
         StratumEntity stratum = new StratumEntity();

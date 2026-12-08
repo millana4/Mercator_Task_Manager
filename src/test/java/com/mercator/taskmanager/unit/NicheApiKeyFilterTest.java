@@ -92,6 +92,24 @@ class NicheApiKeyFilterTest {
     }
 
     @Test
+    void queryGroupsRejectsWithoutKey() throws Exception {
+        MockFilterChain chain = new MockFilterChain();
+        MockHttpServletResponse resp = run(new NicheApiKeyFilter("secret"),
+                "/api/v1/query_groups", null, chain);
+        assertThat(resp.getStatus()).isEqualTo(401);
+        assertThat(chain.getRequest()).isNull();
+    }
+
+    @Test
+    void queryGroupsPassesWithRightKey() throws Exception {
+        MockFilterChain chain = new MockFilterChain();
+        MockHttpServletResponse resp = run(new NicheApiKeyFilter("secret"),
+                "/api/v1/query_groups", "Bearer secret", chain);
+        assertThat(resp.getStatus()).isEqualTo(200);
+        assertThat(chain.getRequest()).isNotNull();
+    }
+
+    @Test
     void missingConfiguredKeyClosesEndpoints() throws Exception {
         MockFilterChain chain = new MockFilterChain();
         MockHttpServletResponse resp = run(new NicheApiKeyFilter(""), "/api/v1/niches",

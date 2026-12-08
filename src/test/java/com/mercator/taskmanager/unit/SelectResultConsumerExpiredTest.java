@@ -7,6 +7,7 @@ import com.mercator.taskmanager.repository.StratumRepository;
 import com.mercator.taskmanager.service.CardWriteService;
 import com.mercator.taskmanager.service.FillBatchRegistry;
 import com.mercator.taskmanager.service.NicheSelectionService;
+import com.mercator.taskmanager.service.QueryGroupSelectionService;
 import org.junit.jupiter.api.Test;
 
 import java.time.OffsetDateTime;
@@ -26,7 +27,8 @@ class SelectResultConsumerExpiredTest {
     private final StratumRepository stratumRepo = mock(StratumRepository.class);
     private final SelectResultConsumer consumer = new SelectResultConsumer(
             stratumRepo, mock(CardWriteService.class), mock(FillBatchRegistry.class),
-            mock(CardRepository.class), mock(NicheSelectionService.class));
+            mock(CardRepository.class), mock(NicheSelectionService.class),
+            mock(QueryGroupSelectionService.class));
 
     private StratumEntity stratum() {
         StratumEntity stratum = new StratumEntity();
