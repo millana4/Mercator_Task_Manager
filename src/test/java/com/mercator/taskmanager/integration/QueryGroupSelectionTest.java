@@ -16,7 +16,7 @@ import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** Подбор карточек групп: один запрос за раз, 2 часа ожидания, донабор, отметка «цикл закончен». */
+/** Подбор карточек групп: один запрос за раз, 3 часа ожидания, донабор, отметка «цикл закончен». */
 class QueryGroupSelectionTest extends NicheTestSupport {
 
     @Autowired QueryGroupService groupService;
@@ -101,13 +101,13 @@ class QueryGroupSelectionTest extends NicheTestSupport {
         OffsetDateTime now = OffsetDateTime.now();
 
         selection.tick(now);
-        selection.tick(now.plusMinutes(100));            // 2 часа ещё не прошло
+        selection.tick(now.plusMinutes(170));            // 3 часа ещё не прошло
 
         assertThat(queued()).isEqualTo(1);
     }
 
     @Test
-    void nextGroupGoesAfterTwoHoursAndLateAnswerIsRecorded() {
+    void nextGroupGoesAfterThreeHoursAndLateAnswerIsRecorded() {
         UUID g1 = newGroup("платье");
         UUID g2 = newGroup("юбка");
         OffsetDateTime now = OffsetDateTime.now();
@@ -116,7 +116,7 @@ class QueryGroupSelectionTest extends NicheTestSupport {
         UUID second = first.equals(g1) ? g2 : g1;
         UUID firstTask = taskOf(first);
 
-        selection.tick(now.plusMinutes(121));            // ответа нет 2 часа - уходит следующая
+        selection.tick(now.plusMinutes(181));            // ответа нет 3 часа - уходит следующая
 
         assertThat(taskOf(second)).isNotNull();
         assertThat(taskOf(first)).isEqualTo(firstTask);  // первая задача не снята
@@ -141,7 +141,7 @@ class QueryGroupSelectionTest extends NicheTestSupport {
         selectConsumer.handle(cards(taskOf(first), 1, 40));   // ответ пришёл через час
         selection.tick(now.plusMinutes(60));
 
-        assertThat(taskOf(second)).isNotNull();               // следующая ушла сразу, не через 2 часа
+        assertThat(taskOf(second)).isNotNull();               // следующая ушла сразу, не через 3 часа
     }
 
     @Test
@@ -195,7 +195,7 @@ class QueryGroupSelectionTest extends NicheTestSupport {
     }
 
     @Test
-    void exhaustedSearchBelowMinimumFailsGroup() {
+    void exhaustedSearchBelowMinimumKeepsCardsAndStaysActive() {
         UUID g = newGroup("платье");
         selection.tick(OffsetDateTime.now());
         selectConsumer.handle(cards(taskOf(g), 1, 20));
@@ -203,9 +203,11 @@ class QueryGroupSelectionTest extends NicheTestSupport {
 
         selectConsumer.handle(selectResultCards(taskOf(g), List.of()));   // новых нет
 
-        assertThat(status(g)).isEqualTo("failed");
+        assertThat(live(g)).isEqualTo(20);               // найденные карточки остаются
+        assertThat(status(g)).isEqualTo("active");       // не failed: замер и повторный донабор идут
+        assertThat(refillNeeded(g)).isEqualTo("false");
         assertThat(str("SELECT error FROM query_group WHERE id = ?", g)).contains("26");
-        assertThat(cycleFinished(g)).isNull();           // failed - считать нечего
+        assertThat(cycleFinished(g)).isNotNull();        // цикл закончен, цены аналитика не покажет
     }
 
     @Test
@@ -220,8 +222,9 @@ class QueryGroupSelectionTest extends NicheTestSupport {
 
         assertThat(live(g)).isEqualTo(20);
         assertThat(refillNeeded(g)).isEqualTo("false");
-        assertThat(status(g)).isEqualTo("failed");                // 20 < 26
-        assertThat(cycleFinished(g)).isNull();
+        assertThat(status(g)).isEqualTo("active");                // 20 < 26: карточки остаются
+        assertThat(str("SELECT error FROM query_group WHERE id = ?", g)).contains("26");
+        assertThat(cycleFinished(g)).isNotNull();
     }
 
     @Test

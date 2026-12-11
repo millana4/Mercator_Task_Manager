@@ -31,7 +31,7 @@ import java.util.UUID;
  *
  * Слот: подбор групп идёт по одному запросу за раз в каждой связке маркетплейс + категория +
  * регион (сейчас Ozon + Детская одежда + СПб). Отправили задачу группы - ждём ответа
- * select-timeout-minutes (2 часа). Ответа нет - слот свободен, уходит следующая группа,
+ * select-timeout-minutes (3 часа). Ответа нет - слот свободен, уходит следующая группа,
  * а прежняя задача остаётся в очереди: если её ответ придёт позже, карточки записываются.
  * Совсем потерянной задача считается через lost-hours (24 ч): тогда она снимается,
  * группа снова ждёт отправки.
@@ -40,11 +40,16 @@ import java.util.UUID;
  *
  * Донабор нужен в двух случаях:
  *  - первый подбор вернул меньше min-count (26): донабор сразу, не больше max-refill-attempts раз;
- *    не помогло - группа failed;
+ *    не помогло - группа всё равно active: найденные карточки остаются, их меряет недельный
+ *    замер, цены аналитика не показывает (карточек с ценой меньше минимума), а через неделю
+ *    замер сам запускает новый донабор;
  *  - после недельного замера карточек в группе меньше target (40): донабор на недостающее
  *    (включает QueryGroupMeasureService, выставляя refill_needed), до target, не больше
  *    max-refill-attempts раз.
  * Набралось от 26 до 39 при первом подборе - группа active, донабора сейчас нет.
+ *
+ * Сколько карточек вернул каждый ответ подбора и сколько из них записано, пишется в лог
+ * (handleResult), в том числе когда карточек мало или нет совсем.
  *
  * Когда подбор или донабор закончен, в группе ставится cycle_finished_at: по этой отметке
  * аналитика решает, что пора считать цены. Во время донабора отметка не обновляется.
@@ -73,7 +78,7 @@ public class QueryGroupSelectionService {
                                       SelectTaskProducer producer,
                                       @Value("${taskmanager.group.min-count:26}") int minCount,
                                       @Value("${taskmanager.group.max-refill-attempts:3}") int maxRefillAttempts,
-                                      @Value("${taskmanager.group.select-timeout-minutes:120}") long slotMinutes,
+                                      @Value("${taskmanager.group.select-timeout-minutes:180}") long slotMinutes,
                                       @Value("${taskmanager.group.select-lost-hours:24}") long lostHours,
                                       @Value("${taskmanager.group.select-retry-delay-minutes:30}") long retryDelayMinutes) {
         this.groupRepository = groupRepository;
@@ -124,7 +129,12 @@ public class QueryGroupSelectionService {
             return;
         }
 
+        int returned = result.getCards() == null ? 0 : result.getCards().size();
         int added = addCards(group, result);
+        log.info("Группа id={}: ответ подбора (parser_id={}): вернулось {} карточек, "
+                        + "новых записано {}, в группе теперь {}",
+                group.getId(), result.getParserId(), returned, added,
+                memberRepository.countLive(group.getId()));
         finish(group, added);
         groupRepository.save(group);
     }
@@ -165,16 +175,15 @@ public class QueryGroupSelectionService {
             group.setCycleFinishedAt(OffsetDateTime.now());
             log.info("Группа id={}: итог {} карточек из {} - достаточно (минимум {})",
                     group.getId(), live, group.getTargetCount(), minCount);
-        } else if (first) {
-            group.setStatus(QueryGroupStatus.FAILED);
-            group.setError("Найдено " + live + " карточек, нужно не меньше " + minCount);
-            log.warn("Группа id={}: найдено {} карточек при минимуме {} - failed",
-                    group.getId(), live, minCount);
         } else {
+            // меньше минимума и при первом подборе, и при недельном донаборе: группа не падает.
+            // Карточки остаются, недельный замер их меряет, а через неделю он же запускает донабор.
+            // Цены аналитика не покажет: карточек с ценой меньше минимума.
             group.setStatus(QueryGroupStatus.ACTIVE);
-            group.setCycleFinishedAt(OffsetDateTime.now());   // донабор закончен, считаем что есть
+            group.setCycleFinishedAt(OffsetDateTime.now());
             group.setError("В группе " + live + " карточек, меньше минимума " + minCount);
-            log.warn("Группа id={}: в группе {} карточек, меньше минимума {}",
+            log.warn("Группа id={}: в группе {} карточек, меньше минимума {} - active, "
+                            + "повторный донабор через неделю",
                     group.getId(), live, minCount);
         }
     }
