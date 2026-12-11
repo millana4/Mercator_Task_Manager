@@ -89,7 +89,7 @@ class QueryGroupSelectionTest extends NicheTestSupport {
         assertThat(status(g)).isEqualTo("selecting");
         assertThat(queued()).isEqualTo(1);
         Map<?, ?> task = selectTask(taskOf(g));
-        assertThat(task.get("query")).isEqualTo(prefix + " платье");
+        assertThat(task.get("query")).isEqualTo("Детские " + prefix + " платье");
         assertThat(task.get("count")).isEqualTo(40);
         assertThat(str("SELECT cycle_started_at::text FROM query_group WHERE id = ?", g)).isNotNull();
     }

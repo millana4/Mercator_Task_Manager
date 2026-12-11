@@ -62,6 +62,10 @@ public class QueryGroupSelectionService {
 
     private static final Logger log = LoggerFactory.getLogger(QueryGroupSelectionService.class);
 
+    /** Детская одежда: без приставки Ozon подбирает взрослые вещи и одежду для животных. */
+    static final String KIDS_CATEGORY = "kids_clothing";
+    static final String KIDS_QUERY_PREFIX = "Детские";
+
     private final QueryGroupRepository groupRepository;
     private final QueryGroupCardRepository memberRepository;
     private final CardWriteService cardWriteService;
@@ -259,6 +263,15 @@ public class QueryGroupSelectionService {
 
     // ---------- Отправка и запись ----------
 
+    /**
+     * Запрос подбора: у детской одежды перед запросом группы всегда стоит «Детские»
+     * («Брюки флисовые Термобелье, флис» -> «Детские Брюки флисовые Термобелье, флис»).
+     * Сам запрос группы не меняется, замеры идут по артикулам.
+     */
+    public static String selectionQuery(String category, String groupQuery) {
+        return KIDS_CATEGORY.equals(category) ? KIDS_QUERY_PREFIX + " " + groupQuery : groupQuery;
+    }
+
     private void send(QueryGroupEntity group, OffsetDateTime now) {
         List<ExcludedCard> exclude = new ArrayList<>();
         for (String sku : memberRepository.skusOfGroup(group.getId())) {
@@ -277,7 +290,8 @@ public class QueryGroupSelectionService {
         task.setGeo(group.getGeo().getTitle());
         task.setMarketplace(group.getMarketplace().getTitle());
         task.setCategory(group.getCategory().getTitle());
-        task.setQuery(group.getSearchQuery());
+        String query = selectionQuery(group.getCategory().getTitle(), group.getSearchQuery());
+        task.setQuery(query);
         task.setCount(count);
         task.setIsSeasonal(false);
         task.setBaseShare(null);
@@ -293,7 +307,7 @@ public class QueryGroupSelectionService {
         group.setSelectRequestedAt(now);
         groupRepository.save(group);
         log.info("Группа id={}: отправлен подбор «{}», count={}, exclude={}, task_id={}",
-                group.getId(), group.getSearchQuery(), count, exclude.size(), taskId);
+                group.getId(), query, count, exclude.size(), taskId);
     }
 
     private int addCards(QueryGroupEntity group, SelectResultMessage result) {
